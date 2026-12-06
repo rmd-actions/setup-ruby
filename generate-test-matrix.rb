@@ -18,7 +18,6 @@ end
 
 # Runners
 runners = %w[
-  macos-14
   macos-15
   macos-15-intel
   ubuntu-22.04
@@ -46,6 +45,7 @@ ubuntu2604_runners = ubuntu_runners.grep(/ubuntu-26\.04/)
 # Versions
 ruby_builder_versions = JSON.load(File.read('ruby-builder-versions.json'))
 windows_versions = JSON.load(File.read('windows-versions.json'))
+windows_mswin_versions = JSON.load(File.read('windows-mswin-versions.json'))
 
 # ruby: each minor release + head
 ruby_versions = unique_versions(ruby_builder_versions['ruby'], 2, 'head')
@@ -61,8 +61,14 @@ truffleruby_versions = %w[truffleruby truffleruby-head truffleruby+graalvm truff
 matrix += (macos_arm64_runners + ubuntu_runners).product(truffleruby_versions)
 
 # ruby-loco: head
-ruby_loco_versions = %w[mingw mswin ucrt]
+ruby_loco_versions = %w[mingw ucrt]
 matrix += windows_x64_runners.product(ruby_loco_versions)
+
+# mswin: each minor release + head, on the runners of each arch that has a build of it
+{ 'x64' => windows_x64_runners, 'arm64' => windows_arm64_runners }.each do |arch, arch_runners|
+  mswin_versions = windows_mswin_versions.select { |_, builds| builds.key?(arch) }.keys
+  matrix += arch_runners.product(unique_versions(mswin_versions, 2, 'head').map { |version| "mswin-#{version}" })
+end
 
 # asan: latest release + head
 asan_versions = %w[asan-release asan]
@@ -77,7 +83,7 @@ matrix -= macos_arm64_runners.product(%w[1.9 2.0 2.1 2.2 2.3 2.4 2.5])
 # These old Rubies fail to compile or segfault on Linux arm64
 matrix -= ubuntu_arm64_runners.product(%w[1.9 2.0 2.1 2.2])
 # These old Rubies fail to compile on ubuntu-26.04
-matrix -= ubuntu2604_runners.product(%w[1.9 2.0 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.0 3.1])
+matrix -= ubuntu2604_runners.product(%w[1.9 2.0 2.1 2.2])
 # RubyInstaller windows-arm64 builds only exist for Ruby 3.4+
 matrix -= windows_arm64_runners.product(%w[2.0 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.0 3.1 3.2 3.3])
 
